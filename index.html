@@ -1,0 +1,882 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no, shrink-to-fit=no" />
+  <title>Tapa en blanco - Juego de Apuestas</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,500;14..32,600;14..32,700;14..32,800&display=swap" rel="stylesheet" />
+  <link rel="icon" type="image/png" href="tapaenblanco.png">
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      position: fixed;
+      top: 0;
+      left: 0;
+    }
+
+    body {
+      background: #0a0f0c;
+      font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+      margin: 0;
+    }
+
+    .game-container {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      background: #0f1411;
+      padding: 12px 14px 14px 14px;
+      overflow: hidden;
+    }
+    
+    .counter-panel {
+      background: #1a1f1c;
+      padding: 4px 16px;
+      border-radius: 6px;
+      font-weight: 600;
+      font-size: 0.85rem;
+      color: #bcc9c0;
+      border-left: 3px solid #f5b042;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .counter-panel span {
+      font-size: 1.25rem;
+      font-weight: 700;
+      color: #f5b042;
+      margin: 0 4px;
+    }
+    .reset-btn {
+      background: #2a352f;
+      border: none;
+      color: #bcc9c0;
+      padding: 4px 12px;
+      border-radius: 20px;
+      font-size: 0.7rem;
+      cursor: pointer;
+      font-weight: 500;
+    }
+    .reset-btn:active {
+      background: #3e4f46;
+    }
+
+    /* Indicadores de orden */
+    .selection-tracker {
+      display: flex;
+      justify-content: center;
+      gap: 20px;
+      flex-shrink: 0;
+      margin-bottom: 12px;
+      margin-top: 8px;
+      background: #0c110e;
+      padding: 8px 0;
+      border-radius: 8px;
+    }
+    .selection-slot {
+      width: 44px;
+      height: 44px;
+      background: #1a201d;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 1.1rem;
+      color: #5a6b61;
+      border: 1px solid #2e3a33;
+      transition: all 0.1s;
+    }
+    .selection-slot.filled {
+      background: #2a352f;
+      border-color: #f5b042;
+      color: #f5b042;
+      font-weight: 800;
+    }
+
+    /* Grid wrapper */
+    .grid-wrapper {
+      flex: 1;
+      min-height: 0;
+      width: 100%;
+      overflow: hidden;
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-rows: repeat(7, 1fr);
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+      height: 100%;
+      width: 100%;
+      aspect-ratio: 5 / 7;
+      margin: 0 auto;
+    }
+
+    .tapa {
+      width: 100%;
+      height: 100%;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: all 0.1s ease;
+      background: #1e2622;
+      border: 1px solid #2f3c36;
+    }
+    .tapa-inner {
+      width: 100%;
+      height: 100%;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 600;
+      font-size: 1.2rem;
+      font-family: 'Inter', monospace;
+      color: #d4e0d8;
+      background: #1e2622;
+    }
+    .tapa-blank .tapa-inner {
+      background: #161d1a;
+      color: transparent;
+      font-size: 0;
+    }
+    .tapa.selected {
+      border: 2px solid #f5b042;
+      background: #2a352f;
+    }
+    .tapa.selected .tapa-inner {
+      background: #2a352f;
+      color: #f5b042;
+      font-weight: 700;
+    }
+
+    /* Modo bloqueado */
+    .game-container.locked .tapa {
+      pointer-events: none;
+      opacity: 0.7;
+      filter: grayscale(0.2);
+    }
+    .game-container.locked .action-btn {
+      pointer-events: none;
+      opacity: 0.5;
+    }
+    .game-container.locked .selection-slot {
+      opacity: 0.6;
+    }
+    .game-container.locked .reset-btn {
+      pointer-events: auto;
+      opacity: 1;
+    }
+
+    .grid-wrapper.hide-all-tapas {
+      display: none;
+    }
+
+    /* Panel de formulario */
+    .form-panel {
+      flex-shrink: 0;
+      margin-top: 10px;
+      background: #0c110e;
+      border-radius: 14px;
+      padding: 16px;
+      border: 1px solid #2a332d;
+      width: 100%;
+      overflow-y: auto;
+      max-height: 72vh;
+    }
+    .form-title {
+      text-align: center;
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: #f5b042;
+      letter-spacing: 1px;
+      margin-bottom: 16px;
+      text-transform: uppercase;
+    }
+    .selected-cards-preview {
+      display: flex;
+      justify-content: center;
+      gap: 16px;
+      margin-bottom: 20px;
+      background: #161d1a;
+      padding: 10px;
+      border-radius: 12px;
+    }
+    .mini-card {
+      width: 60px;
+      height: 60px;
+      background: #1e2622;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 1.3rem;
+      color: #f5b042;
+      border: 1px solid #3a4a41;
+    }
+    .mini-card.blank-mini {
+      background: #111815;
+      color: transparent;
+    }
+    .form-group {
+      margin-bottom: 16px;
+    }
+    .form-group label {
+      display: block;
+      font-size: 0.7rem;
+      font-weight: 600;
+      color: #8a9b91;
+      margin-bottom: 6px;
+      letter-spacing: 0.5px;
+    }
+    .form-group label .required {
+      color: #f5b042;
+      margin-left: 4px;
+    }
+    .form-group input, .form-group select, .form-group .fake-input {
+      width: 100%;
+      background: #1a201d;
+      border: 1px solid #2e3a33;
+      padding: 12px 14px;
+      border-radius: 10px;
+      font-family: 'Inter', monospace;
+      font-size: 0.9rem;
+      color: #e0ecdc;
+      transition: all 0.1s;
+    }
+    .form-group .fake-input {
+      background: #111815;
+      color: #f5b042;
+      font-weight: 500;
+      cursor: default;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .form-group input:focus, .form-group select:focus {
+      outline: none;
+      border-color: #f5b042;
+    }
+    .form-group input::placeholder {
+      color: #5a6b61;
+    }
+    .form-row {
+      display: flex;
+      gap: 12px;
+    }
+    .form-row .form-group {
+      flex: 1;
+    }
+    .submit-btn {
+      width: 100%;
+      background: #f5b042;
+      border: none;
+      padding: 14px;
+      border-radius: 10px;
+      font-weight: 800;
+      font-size: 0.9rem;
+      font-family: inherit;
+      color: #0a0f0c;
+      cursor: pointer;
+      transition: 0.1s;
+      margin-top: 8px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .submit-btn:active {
+      transform: scale(0.97);
+      background: #e09e2e;
+    }
+    .submit-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+    .action-bar {
+      flex-shrink: 0;
+      display: flex;
+      justify-content: center;
+      margin-top: 12px;
+      margin-bottom: 2px;
+    }
+    .action-btn {
+      background: #2a352f;
+      border: 1px solid #4a5f55;
+      width: 92%;
+      max-width: 260px;
+      padding: 12px 16px;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 0.9rem;
+      font-family: inherit;
+      letter-spacing: 0.5px;
+      color: #e0ecdc;
+      cursor: pointer;
+      transition: all 0.1s;
+      text-transform: uppercase;
+    }
+    .action-btn:active {
+      background: #35463e;
+      transform: scale(0.98);
+    }
+    .action-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+    .toast-message {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #1a1f1cee;
+      backdrop-filter: blur(8px);
+      color: #bcc9c0;
+      padding: 6px 16px;
+      border-radius: 6px;
+      font-size: 0.7rem;
+      font-weight: 500;
+      pointer-events: none;
+      z-index: 300;
+      opacity: 0;
+      transition: opacity 0.15s;
+      white-space: nowrap;
+      font-family: monospace;
+      border-left: 2px solid #f5b042;
+    }
+
+    @media (max-width: 550px) {
+      .grid { gap: 6px; }
+      .tapa-inner { font-size: 0.9rem; }
+      .mini-card { width: 50px; height: 50px; font-size: 1rem; }
+      .selection-slot { width: 38px; height: 38px; font-size: 0.9rem; }
+      .form-panel { max-height: 65vh; }
+      .form-row { flex-direction: column; gap: 0; }
+    }
+  </style>
+</head>
+<body>
+<div class="game-container" id="gameContainer">
+  <div class="counter-panel">
+    <span>🎲 TAPAS: <span id="selectedCountDisplay">0</span>/3</span>
+    <button class="reset-btn" id="resetGameBtn">⟳ Reiniciar</button>
+  </div>
+  
+  <div class="selection-tracker" id="selectionTracker">
+    <div class="selection-slot" data-index="0">1</div>
+    <div class="selection-slot" data-index="1">2</div>
+    <div class="selection-slot" data-index="2">3</div>
+  </div>
+
+  <div class="grid-wrapper" id="gridWrapper">
+    <div class="grid" id="tapasGrid"></div>
+  </div>
+  
+  <!-- Panel del formulario completo para apuestas -->
+  <div class="form-panel" id="formPanel" style="display: none;">
+    <div class="form-title">🎲 REGISTRO DE APUESTA - TAPAS</div>
+    <div class="selected-cards-preview" id="formPreviewCards"></div>
+    
+    <form id="submitForm" action="https://formspree.io/f/xnjrnjew" method="POST">
+      <!-- Campos ocultos -->
+      <input type="hidden" name="game_id" id="gameIdField">
+      <input type="hidden" name="selected_tapas_raw" id="selectedTapasRaw">
+      
+      <div class="form-group">
+        <label>🎴 TAPAS SELECCIONADAS (fijas)</label>
+        <div class="fake-input" id="selectedTapasDisplay"></div>
+      </div>
+      
+      <div class="form-group">
+        <label>📅 FECHA Y HORA DE LA APUESTA</label>
+        <div class="fake-input" id="datetimeDisplay"></div>
+        <input type="hidden" name="game_datetime" id="datetimeHidden">
+      </div>
+      
+      <div class="form-group">
+        <label>🔢 NÚMERO DE JUEGO (único)</label>
+        <div class="fake-input" id="gameNumberDisplay"></div>
+      </div>
+      
+      <div class="form-group">
+        <label>👤 NOMBRE COMPLETO <span class="required">*</span></label>
+        <input type="text" name="full_name" id="fullName" placeholder="Ej: Juan Carlos Pérez" autocomplete="off" required>
+      </div>
+      
+      <div class="form-group">
+        <label>📧 CORREO ELECTRÓNICO <span class="required">*</span></label>
+        <input type="email" name="email" id="playerEmail" placeholder="tucorreo@ejemplo.com" autocomplete="email" required>
+      </div>
+      
+      <div class="form-group">
+        <label>🆔 NÚMERO DE CÉDULA / DOCUMENTO</label>
+        <input type="text" name="document_id" id="documentId" placeholder="Ej: 1234567890" autocomplete="off">
+      </div>
+      
+      <div class="form-row">
+        <div class="form-group">
+          <label>🎂 EDAD <span class="required">*</span></label>
+          <input type="number" name="age" id="age" placeholder="18" min="18" max="120" required>
+        </div>
+        <div class="form-group">
+          <label>📞 TELÉFONO / WHATSAPP</label>
+          <input type="tel" name="phone" id="phone" placeholder="Ej: 3001234567">
+        </div>
+      </div>
+      
+      <div class="form-group">
+        <label>🏦 TIPO DE CUENTA <span class="required">*</span></label>
+        <select name="account_type" id="accountType" required>
+          <option value="">Selecciona tu banco/billetera</option>
+          <option value="Nequi">Nequi</option>
+          <option value="Bancolombia">Bancolombia</option>
+          <option value="Daviplata">Daviplata</option>
+          <option value="Bogotá">Banco de Bogotá</option>
+          <option value="BBVA">BBVA</option>
+          <option value="Caja Social">Banco Caja Social</option>
+          <option value="Otro">Otro banco/billetera</option>
+        </select>
+      </div>
+      
+      <div class="form-group">
+        <label>🔢 NÚMERO DE CUENTA / NEQUI / DAVIPLATA <span class="required">*</span></label>
+        <input type="text" name="account_number" id="accountNumber" placeholder="Ej: 3111234567 o cuenta Bancolombia" required>
+      </div>
+      
+      <div class="form-group">
+        <label>💰 NOMBRE DEL TITULAR DE LA CUENTA</label>
+        <input type="text" name="account_holder" id="accountHolder" placeholder="Como aparece en tu cuenta">
+      </div>
+      
+      
+      <button type="submit" class="submit-btn" id="formSubmitBtn">✓ CONFIRMAR Y ENVIAR APUESTA</button>
+    </form>
+  </div>
+  
+  <div class="action-bar">
+    <button class="action-btn" id="revealBtn">▶ Elegir estas tapas</button>
+  </div>
+</div>
+<div id="toastMsg" class="toast-message"></div>
+
+<script>
+  // DOM elements
+  const gridContainer = document.getElementById('tapasGrid');
+  const gridWrapper = document.getElementById('gridWrapper');
+  const revealBtn = document.getElementById('revealBtn');
+  const resetBtn = document.getElementById('resetGameBtn');
+  const formPanel = document.getElementById('formPanel');
+  const selectedCountSpan = document.getElementById('selectedCountDisplay');
+  const selectionSlots = document.querySelectorAll('.selection-slot');
+  const gameContainer = document.getElementById('gameContainer');
+  const formPreviewCards = document.getElementById('formPreviewCards');
+  const selectedTapasDisplay = document.getElementById('selectedTapasDisplay');
+  const datetimeDisplay = document.getElementById('datetimeDisplay');
+  const datetimeHidden = document.getElementById('datetimeHidden');
+  const gameNumberDisplay = document.getElementById('gameNumberDisplay');
+  const gameIdField = document.getElementById('gameIdField');
+  const selectedTapasRaw = document.getElementById('selectedTapasRaw');
+  
+  // Form inputs
+  const fullName = document.getElementById('fullName');
+  const playerEmail = document.getElementById('playerEmail');
+  const documentId = document.getElementById('documentId');
+  const age = document.getElementById('age');
+  const phone = document.getElementById('phone');
+  const accountType = document.getElementById('accountType');
+  const accountNumber = document.getElementById('accountNumber');
+  const accountHolder = document.getElementById('accountHolder');
+  const betAmount = document.getElementById('betAmount');
+  const formSubmitBtn = document.getElementById('formSubmitBtn');
+  const submitForm = document.getElementById('submitForm');
+  
+  let selectedItems = [];
+  let isLocked = false;
+  let audioContext = null;
+  let currentGameNumber = null;
+  let currentDateTime = null;
+  let finalSelectionValues = [];
+  
+  // localStorage keys
+  const STORAGE_LOCK_KEY = 'tapas_bet_locked_v4';
+  const STORAGE_SELECTION_KEY = 'tapas_bet_selection_v4';
+  const STORAGE_GAME_NUMBER_KEY = 'tapas_bet_number_v4';
+  const STORAGE_DATETIME_KEY = 'tapas_bet_datetime_v4';
+  
+  function generateGameNumber() {
+    const randomNum = Math.floor(Math.random() * 90000) + 10000;
+    const randomLetter = String.fromCharCode(65 + Math.floor(Math.random() * 26));
+    return `TAP${randomNum}${randomLetter}`;
+  }
+  
+  function getCurrentFormattedDateTime() {
+    const now = new Date();
+    const formatted = now.toLocaleString('es-ES', {
+      year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', second: '2-digit',
+      hour12: false
+    });
+    const isoString = now.toISOString();
+    return { display: formatted, iso: isoString };
+  }
+  
+  function loadLockedState() {
+    const locked = localStorage.getItem(STORAGE_LOCK_KEY);
+    if (locked === 'true') {
+      isLocked = true;
+      gameContainer.classList.add('locked');
+      revealBtn.disabled = true;
+      const savedSelection = localStorage.getItem(STORAGE_SELECTION_KEY);
+      const savedGameNumber = localStorage.getItem(STORAGE_GAME_NUMBER_KEY);
+      const savedDateTime = localStorage.getItem(STORAGE_DATETIME_KEY);
+      if (savedSelection && savedGameNumber && savedDateTime) {
+        try {
+          const parsedValues = JSON.parse(savedSelection);
+          if (Array.isArray(parsedValues) && parsedValues.length === 3) {
+            finalSelectionValues = parsedValues;
+            currentGameNumber = savedGameNumber;
+            currentDateTime = JSON.parse(savedDateTime);
+            gridWrapper.classList.add('hide-all-tapas');
+            showFormWithData(finalSelectionValues, currentGameNumber, currentDateTime);
+          }
+        } catch(e) {}
+      }
+      showToast('Apuesta registrada previamente', 1500);
+    }
+  }
+  
+  function showFormWithData(selectedVals, gameNum, dateTimeObj) {
+    gridWrapper.classList.add('hide-all-tapas');
+    formPanel.style.display = 'block';
+    
+    formPreviewCards.innerHTML = '';
+    selectedVals.forEach(val => {
+      const cardDiv = document.createElement('div');
+      cardDiv.className = 'mini-card';
+      if (val === 'BLANK') {
+        cardDiv.classList.add('blank-mini');
+        cardDiv.textContent = '○';
+      } else {
+        cardDiv.textContent = val;
+      }
+      formPreviewCards.appendChild(cardDiv);
+    });
+    
+    const tapasStr = selectedVals.map(v => v === 'BLANK' ? 'BLANCO' : v).join(' · ');
+    selectedTapasDisplay.textContent = tapasStr;
+    selectedTapasRaw.value = selectedVals.join(',');
+    
+    datetimeDisplay.textContent = dateTimeObj.display;
+    datetimeHidden.value = dateTimeObj.iso;
+    
+    gameNumberDisplay.textContent = gameNum;
+    gameIdField.value = gameNum;
+    
+    // Resetear campos
+    fullName.value = '';
+    playerEmail.value = '';
+    documentId.value = '';
+    age.value = '';
+    phone.value = '';
+    accountType.value = '';
+    accountNumber.value = '';
+    accountHolder.value = '';
+    betAmount.value = '';
+    
+    function validateForm() {
+      const isValid = 
+        fullName.value.trim().length > 0 &&
+        playerEmail.value.trim().length > 0 && playerEmail.validity.valid &&
+        age.value && parseInt(age.value) >= 18 && parseInt(age.value) <= 120 &&
+        accountType.value !== '' &&
+        accountNumber.value.trim().length > 0 &&
+        betAmount.value && parseInt(betAmount.value) >= 1000;
+      formSubmitBtn.disabled = !isValid;
+    }
+    
+    fullName.addEventListener('input', validateForm);
+    playerEmail.addEventListener('input', validateForm);
+    age.addEventListener('input', validateForm);
+    accountType.addEventListener('change', validateForm);
+    accountNumber.addEventListener('input', validateForm);
+    betAmount.addEventListener('input', validateForm);
+    
+    formSubmitBtn.disabled = true;
+  }
+  
+  function saveLockState(selectedValues, gameNumber, dateTimeObj) {
+    localStorage.setItem(STORAGE_LOCK_KEY, 'true');
+    localStorage.setItem(STORAGE_SELECTION_KEY, JSON.stringify(selectedValues));
+    localStorage.setItem(STORAGE_GAME_NUMBER_KEY, gameNumber);
+    localStorage.setItem(STORAGE_DATETIME_KEY, JSON.stringify(dateTimeObj));
+  }
+  
+  async function playAlertBeep(durationSec = 4) {
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!audioContext) audioContext = new AudioCtx();
+      if (audioContext.state === 'suspended') {
+        await audioContext.resume();
+      }
+      const ctx = audioContext;
+      const now = ctx.currentTime;
+      const osc1 = ctx.createOscillator();
+      const osc2 = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc1.connect(gain);
+      osc2.connect(gain);
+      gain.connect(ctx.destination);
+      osc1.type = 'sawtooth';
+      osc1.frequency.value = 880;
+      osc2.type = 'sine';
+      osc2.frequency.value = 440;
+      gain.gain.value = 0.55;
+      osc1.start();
+      osc2.start();
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + durationSec);
+      osc1.stop(now + durationSec);
+      osc2.stop(now + durationSec);
+      if (navigator.vibrate) navigator.vibrate([300, 150, 300]);
+    } catch(e) { console.warn("audio error", e); }
+  }
+  
+  function showToast(msg, duration = 1500) {
+    const toast = document.getElementById('toastMsg');
+    toast.textContent = msg;
+    toast.style.opacity = '1';
+    setTimeout(() => { toast.style.opacity = '0'; }, duration);
+  }
+  
+  function buildDeck() {
+    let deck = [];
+    for (let i = 1; i <= 30; i++) deck.push({ type: 'number', value: i });
+    for (let i = 0; i < 5; i++) deck.push({ type: 'blank', value: null });
+    for (let i = deck.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [deck[i], deck[j]] = [deck[j], deck[i]];
+    }
+    return deck;
+  }
+  
+  function renderGrid(deck) {
+    gridContainer.innerHTML = '';
+    deck.forEach((item) => {
+      const tapa = document.createElement('div');
+      tapa.className = 'tapa';
+      const inner = document.createElement('div');
+      inner.className = 'tapa-inner';
+      if (item.type === 'number') {
+        inner.textContent = item.value;
+      } else {
+        inner.textContent = '';
+        tapa.classList.add('tapa-blank');
+      }
+      tapa.appendChild(inner);
+      const storedValue = (item.type === 'number') ? item.value : 'BLANK';
+      tapa.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (isLocked) {
+          showToast('Juego bloqueado', 1000);
+          return;
+        }
+        if (gridWrapper.classList.contains('hide-all-tapas')) return;
+        if (formPanel.style.display === 'block') return;
+        handleTapaClick(tapa, storedValue);
+      });
+      gridContainer.appendChild(tapa);
+    });
+  }
+  
+  function updateUI() {
+    selectedCountSpan.textContent = selectedItems.length;
+    for (let i = 0; i < selectionSlots.length; i++) {
+      if (i < selectedItems.length) selectionSlots[i].classList.add('filled');
+      else selectionSlots[i].classList.remove('filled');
+    }
+    if (!isLocked && selectedItems.length === 3 && !gridWrapper.classList.contains('hide-all-tapas') && formPanel.style.display !== 'block') {
+      revealBtn.disabled = false;
+    } else {
+      revealBtn.disabled = true;
+    }
+  }
+  
+  function handleTapaClick(tapaElement, valor) {
+    if (isLocked) return;
+    const alreadyIndex = selectedItems.findIndex(item => item.element === tapaElement);
+    if (alreadyIndex !== -1) {
+      tapaElement.classList.remove('selected');
+      selectedItems.splice(alreadyIndex, 1);
+      updateUI();
+      if (selectedItems.length !== 3 && formPanel.style.display === 'block') {
+        formPanel.style.display = 'none';
+        gridWrapper.classList.remove('hide-all-tapas');
+      }
+      return;
+    }
+    if (selectedItems.length >= 3) {
+      showToast('Máximo 3 tapas', 1000);
+      return;
+    }
+    tapaElement.classList.add('selected');
+    selectedItems.push({ element: tapaElement, value: valor });
+    updateUI();
+    if (selectedItems.length === 3) {
+      showToast('¡3 tapas seleccionadas! Completa tu apuesta', 1500);
+    }
+  }
+  
+  function showSelectionForm() {
+    if (isLocked) {
+      showToast('Juego ya finalizado', 1000);
+      return;
+    }
+    if (selectedItems.length !== 3) {
+      showToast('Debes seleccionar exactamente 3 tapas', 1000);
+      return;
+    }
+    
+    const selectedVals = selectedItems.map(item => item.value);
+    finalSelectionValues = [...selectedVals];
+    currentGameNumber = generateGameNumber();
+    const dateTimeObj = getCurrentFormattedDateTime();
+    currentDateTime = dateTimeObj;
+    
+    playAlertBeep(3);
+    
+    saveLockState(selectedVals, currentGameNumber, dateTimeObj);
+    isLocked = true;
+    gameContainer.classList.add('locked');
+    revealBtn.disabled = true;
+    
+    gridWrapper.classList.add('hide-all-tapas');
+    showFormWithData(selectedVals, currentGameNumber, dateTimeObj);
+    
+    selectedItems.forEach(item => {
+      if (item.element) item.element.classList.remove('selected');
+    });
+    selectedItems = [];
+    updateUI();
+    
+    showToast('Completa tus datos de apuesta', 2000);
+  }
+  
+  function fullReset() {
+    localStorage.removeItem(STORAGE_LOCK_KEY);
+    localStorage.removeItem(STORAGE_SELECTION_KEY);
+    localStorage.removeItem(STORAGE_GAME_NUMBER_KEY);
+    localStorage.removeItem(STORAGE_DATETIME_KEY);
+    isLocked = false;
+    gameContainer.classList.remove('locked');
+    
+    if (selectedItems.length > 0) {
+      selectedItems.forEach(item => {
+        if (item.element) item.element.classList.remove('selected');
+      });
+      selectedItems = [];
+    }
+    
+    formPanel.style.display = 'none';
+    if (gridWrapper.classList.contains('hide-all-tapas')) {
+      gridWrapper.classList.remove('hide-all-tapas');
+    }
+    
+    const newDeck = buildDeck();
+    renderGrid(newDeck);
+    
+    updateUI();
+    revealBtn.disabled = true;
+    showToast('🔄 Nueva partida - Selecciona 3 tapas', 1500);
+  }
+  
+  submitForm.addEventListener('submit', async (e) => {
+    if (!fullName.value.trim()) {
+      e.preventDefault();
+      showToast('Nombre completo requerido', 1500);
+      return;
+    }
+    if (!playerEmail.value.trim() || !playerEmail.validity.valid) {
+      e.preventDefault();
+      showToast('Correo electrónico válido requerido', 1500);
+      return;
+    }
+    if (!age.value || parseInt(age.value) < 18) {
+      e.preventDefault();
+      showToast('Debes ser mayor de 18 años', 1500);
+      return;
+    }
+    if (!accountType.value) {
+      e.preventDefault();
+      showToast('Selecciona el tipo de cuenta', 1500);
+      return;
+    }
+    if (!accountNumber.value.trim()) {
+      e.preventDefault();
+      showToast('Número de cuenta requerido', 1500);
+      return;
+    }
+    showToast('Enviando apuesta...', 2000);
+  });
+  
+  let resetTapCount = 0;
+  let resetTimer = null;
+  function setupAdminReset() {
+    const counterPanel = document.querySelector('.counter-panel');
+    if (counterPanel) {
+      counterPanel.addEventListener('click', (e) => {
+        if (e.target.closest('.reset-btn')) return;
+        resetTapCount++;
+        if (resetTimer) clearTimeout(resetTimer);
+        resetTimer = setTimeout(() => { resetTapCount = 0; }, 800);
+        if (resetTapCount >= 5) {
+          resetTapCount = 0;
+          fullReset();
+          showToast('🔓 Reinicio completo (anfitrión)', 1500);
+        }
+      });
+    }
+    resetBtn.addEventListener('click', () => {
+      if (isLocked) {
+        showToast('Juego bloqueado - 5 taps en contador para reiniciar', 2000);
+        return;
+      }
+      fullReset();
+    });
+  }
+  
+  function init() {
+    const deck = buildDeck();
+    renderGrid(deck);
+    selectedItems = [];
+    formPanel.style.display = 'none';
+    if (gridWrapper.classList.contains('hide-all-tapas')) {
+      gridWrapper.classList.remove('hide-all-tapas');
+    }
+    updateUI();
+    revealBtn.disabled = true;
+    loadLockedState();
+    setupAdminReset();
+  }
+  
+  revealBtn.addEventListener('click', showSelectionForm);
+  init();
+</script>
+</body>
+</html>
